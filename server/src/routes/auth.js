@@ -2,7 +2,7 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import prisma from '../utils/prisma.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, getOrCreateDefaultIntern } from '../middleware/auth.js';
 import { loginSchema, changePasswordSchema, registerSchema } from '../validators/schemas.js';
 import { logAudit } from '../utils/audit.js';
 import { HttpError } from '../middleware/errorHandler.js';
@@ -120,26 +120,27 @@ router.get('/me', authenticate, async (req, res) => {
   res.json({ user: req.user });
 });
 
-router.get('/showcase', authenticate, async (req, res, next) => {
+router.get('/showcase', async (_req, res, next) => {
   try {
+    const intern = await getOrCreateDefaultIntern();
     const [responsibilities, totalActivities, completedActivities, activeProjects, deliverablesSubmitted] =
       await Promise.all([
         prisma.responsibility.findMany({ orderBy: { sortOrder: 'asc' } }),
-        prisma.activity.count({ where: { internId: req.user.id } }),
-        prisma.activity.count({ where: { internId: req.user.id, status: 'COMPLETED' } }),
+        prisma.activity.count({ where: { internId: intern.id } }),
+        prisma.activity.count({ where: { internId: intern.id, status: 'COMPLETED' } }),
         prisma.project.count({
           where: {
             status: { in: ['NOT_STARTED', 'IN_PROGRESS', 'UNDER_REVIEW'] },
-            OR: [{ createdById: req.user.id }, { assignments: { some: { userId: req.user.id } } }]
+            OR: [{ createdById: intern.id }, { assignments: { some: { userId: intern.id } } }]
           }
         }),
         prisma.deliverable.count({
-          where: { internId: req.user.id, submissionStatus: { not: 'NOT_SUBMITTED' } }
+          where: { internId: intern.id, submissionStatus: { not: 'NOT_SUBMITTED' } }
         })
       ]);
 
     res.json({
-      intern: req.user,
+      intern,
       responsibilities,
       stats: {
         totalActivities,

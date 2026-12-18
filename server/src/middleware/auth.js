@@ -1,3 +1,5 @@
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import prisma from '../utils/prisma.js';
 
@@ -19,6 +21,37 @@ const USER_SELECT = {
   updatedAt: true
 };
 
+export async function getOrCreateDefaultIntern() {
+  const existing =
+    (await prisma.user.findUnique({
+      where: { email: 'nsnaishwaryabtech24@rvu.edu.in' },
+      select: USER_SELECT
+    })) ||
+    (await prisma.user.findFirst({
+      where: { role: 'INTERN', isActive: true, accountStatus: 'APPROVED' },
+      orderBy: { id: 'asc' },
+      select: USER_SELECT
+    }));
+
+  if (existing) return existing;
+
+  const randomHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+  return prisma.user.create({
+    data: {
+      name: 'N S AISHWARYA',
+      email: 'nsnaishwaryabtech24@rvu.edu.in',
+      passwordHash: randomHash,
+      role: 'INTERN',
+      accountStatus: 'APPROVED',
+      isActive: true,
+      designation: 'Technology & Digital Outreach Intern',
+      reportingTo: 'Bharath GC, Executive Director',
+      internshipDuration: '1 year'
+    },
+    select: USER_SELECT
+  });
+}
+
 export async function authenticate(req, res, next) {
   try {
     const authHeader = req.headers.authorization;
@@ -28,22 +61,8 @@ export async function authenticate(req, res, next) {
         : req.query.token;
 
     if (!token) {
-      // Direct workspace mode: resolve default intern profile when no token is provided
-      const defaultUser =
-        (await prisma.user.findUnique({
-          where: { email: 'nsnaishwaryabtech24@rvu.edu.in' },
-          select: USER_SELECT
-        })) ||
-        (await prisma.user.findFirst({
-          where: { role: 'INTERN', isActive: true, accountStatus: 'APPROVED' },
-          orderBy: { id: 'asc' },
-          select: USER_SELECT
-        }));
-
-      if (!defaultUser) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
-      req.user = defaultUser;
+      // Direct workspace mode: resolve or initialize default intern profile when no token is provided
+      req.user = await getOrCreateDefaultIntern();
       return next();
     }
 
