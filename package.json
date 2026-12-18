@@ -1,0 +1,16 @@
+{
+  "name": "rif-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RIF WorkSpace – Rebuild India Foundation Internship & Contribution Tracker",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "render:build": "npm --prefix server install && npm --prefix frontend install && npm --prefix server run db:generate && npm --prefix server run db:migrate:deploy && npm --prefix server run db:seed && npm --prefix frontend run build",
+    "start": "npm --prefix server run start",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "db:seed": "npm --prefix server run db:seed",
+    "test": "npm --prefix server test"
+  }
+}

@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: rebuild-india-internship-portal
+    runtime: node
+    plan: free
+    buildCommand: npm run render:build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        value: file:./dev.db
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 12h
+      - key: MAX_FILE_SIZE_MB
+        value: "10"
+      - key: UPLOAD_DIR
+        value: uploads

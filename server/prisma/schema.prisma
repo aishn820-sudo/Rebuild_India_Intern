@@ -1,0 +1,240 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  INTERN
+  DIRECTOR
+}
+
+enum AccountStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id                 Int           @id @default(autoincrement())
+  name               String
+  email              String        @unique
+  passwordHash       String
+  role               Role          @default(INTERN)
+  accountStatus      AccountStatus @default(APPROVED)
+  college            String?
+  designation        String        @default("Technology & Digital Outreach Intern")
+  reportingTo        String        @default("Bharath GC, Executive Director")
+  internshipDuration String        @default("1 year")
+  startDate          DateTime?
+  phone              String?
+  bio                String?
+  isActive           Boolean       @default(true)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  activities         Activity[]
+  createdProjects    Project[]           @relation("ProjectCreator")
+  projectAssignments ProjectAssignment[]
+  deliverables       Deliverable[]
+  attachments        Attachment[]
+  reviewsReceived    Review[]            @relation("InternReviews")
+  reviewsGiven       Review[]            @relation("DirectorReviews")
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+
+  @@index([role])
+  @@index([isActive])
+}
+
+model Responsibility {
+  id           Int      @id @default(autoincrement())
+  code         String   @unique
+  name         String   @unique
+  description  String
+  bulletPoints String   // JSON array of official bullet points
+  color        String
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  activities   Activity[]
+  projects     Project[]
+  deliverables Deliverable[]
+}
+
+model Project {
+  id                     Int       @id @default(autoincrement())
+  name                   String
+  description            String
+  responsibilityId       Int
+  startDate              DateTime?
+  expectedCompletionDate DateTime?
+  priority               String    @default("MEDIUM") // LOW | MEDIUM | HIGH | CRITICAL
+  status                 String    @default("NOT_STARTED") // NOT_STARTED | IN_PROGRESS | UNDER_REVIEW | COMPLETED | ON_HOLD
+  progressPercentage     Int       @default(0)
+  manualProgressOverride Boolean   @default(false)
+  notes                  String?
+  createdById            Int
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  responsibility Responsibility      @relation(fields: [responsibilityId], references: [id])
+  createdBy      User                @relation("ProjectCreator", fields: [createdById], references: [id])
+  assignments    ProjectAssignment[]
+  activities     Activity[]
+  deliverables   Deliverable[]
+
+  @@index([responsibilityId])
+  @@index([status])
+  @@index([createdById])
+}
+
+model ProjectAssignment {
+  id         Int      @id @default(autoincrement())
+  projectId  Int
+  userId     Int
+  assignedAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+model Activity {
+  id                  Int      @id @default(autoincrement())
+  internId            Int
+  responsibilityId    Int
+  projectId           Int?
+  activityDate        DateTime
+  taskTitle           String
+  detailedDescription String
+  workPerformed       String
+  deliverableOutput   String?
+  status              String   @default("IN_PROGRESS") // COMPLETED | IN_PROGRESS | PENDING
+  timeSpentHours      Float    @default(0)
+  learningTakeaways   String?
+  challengesFaced     String?
+  nextSteps           String?
+  referenceLinks      String?  // JSON array of URLs
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  intern         User           @relation(fields: [internId], references: [id], onDelete: Cascade)
+  responsibility Responsibility @relation(fields: [responsibilityId], references: [id])
+  project        Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  attachments    Attachment[]
+  deliverables   Deliverable[]
+
+  @@index([internId])
+  @@index([responsibilityId])
+  @@index([projectId])
+  @@index([activityDate])
+  @@index([status])
+}
+
+model Deliverable {
+  id                   Int       @id @default(autoincrement())
+  title                String
+  description          String
+  internId             Int
+  responsibilityId     Int
+  projectId            Int?
+  activityId           Int?
+  submissionDate       DateTime?
+  externalLink         String?
+  submissionStatus     String    @default("NOT_SUBMITTED") // NOT_SUBMITTED | SUBMITTED | UNDER_REVIEW | APPROVED | CHANGES_REQUESTED
+  directorReviewStatus String    @default("NOT_SUBMITTED") // NOT_SUBMITTED | SUBMITTED | UNDER_REVIEW | APPROVED | CHANGES_REQUESTED
+  directorComments     String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  intern         User           @relation(fields: [internId], references: [id], onDelete: Cascade)
+  responsibility Responsibility @relation(fields: [responsibilityId], references: [id])
+  project        Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  activity       Activity?      @relation(fields: [activityId], references: [id], onDelete: SetNull)
+  attachments    Attachment[]
+  reviews        Review[]
+
+  @@index([internId])
+  @@index([responsibilityId])
+  @@index([projectId])
+  @@index([directorReviewStatus])
+}
+
+model Attachment {
+  id            Int      @id @default(autoincrement())
+  uploadedById  Int
+  activityId    Int?
+  deliverableId Int?
+  originalName  String
+  storedName    String
+  mimeType      String
+  sizeBytes     Int
+  externalUrl   String?
+  createdAt     DateTime @default(now())
+
+  uploadedBy  User         @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  activity    Activity?    @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  deliverable Deliverable? @relation(fields: [deliverableId], references: [id], onDelete: Cascade)
+
+  @@index([activityId])
+  @@index([deliverableId])
+  @@index([uploadedById])
+}
+
+model Review {
+  id            Int      @id @default(autoincrement())
+  deliverableId Int?
+  internId      Int
+  reviewerId    Int
+  status        String   // UNDER_REVIEW | APPROVED | CHANGES_REQUESTED | COMMENT
+  comments      String
+  createdAt     DateTime @default(now())
+
+  deliverable Deliverable? @relation(fields: [deliverableId], references: [id], onDelete: Cascade)
+  intern      User         @relation("InternReviews", fields: [internId], references: [id], onDelete: Cascade)
+  reviewer    User         @relation("DirectorReviews", fields: [reviewerId], references: [id], onDelete: Cascade)
+
+  @@index([deliverableId])
+  @@index([internId])
+  @@index([reviewerId])
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  title     String
+  message   String
+  type      String   @default("INFO") // INFO | REVIEW | ACTIVITY | DELIVERABLE | PROJECT
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int?
+  action     String   // CREATE | UPDATE | DELETE | REVIEW | LOGIN | USER_MANAGE
+  entityType String
+  entityId   Int?
+  summary    String
+  metadata   String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([entityType])
+  @@index([createdAt])
+}
