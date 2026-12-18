@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { api, setToken } from '../services/api';
+import { api, getToken, setToken } from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -8,11 +8,22 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const refreshUser = useCallback(async () => {
+    setLoading(true);
     try {
       const data = await api.get('/auth/me');
       setUser(data.user);
     } catch {
-      setToken(null);
+      // If a stale token was stored, clear it and retry direct workspace lookup
+      if (getToken()) {
+        setToken(null);
+        try {
+          const retryData = await api.get('/auth/me');
+          setUser(retryData.user);
+          return;
+        } catch {
+          // fall through
+        }
+      }
       setUser(null);
     } finally {
       setLoading(false);

@@ -364,16 +364,11 @@ export default function DashboardLayout() {
                 >
                   My Profile
                 </MenuItem>
-                <Divider />
                 <MenuItem
-                  icon={<LogOut size={15} />}
-                  color="red.600"
-                  onClick={() => {
-                    logout();
-                    navigate('/login');
-                  }}
+                  icon={<Home size={15} />}
+                  onClick={() => navigate('/')}
                 >
-                  Sign Out
+                  Portfolio Overview
                 </MenuItem>
               </MenuList>
             </Menu>
