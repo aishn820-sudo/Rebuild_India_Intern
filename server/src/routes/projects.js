@@ -33,7 +33,7 @@ router.get('/', authenticate, async (req, res, next) => {
       const q = String(search).trim();
       where.AND = [
         {
-          OR: [{ name: { contains: q } }, { description: { contains: q } }]
+          OR: [{ name: { contains: q, mode: 'insensitive' } }, { description: { contains: q, mode: 'insensitive' } }]
         }
       ];
     }

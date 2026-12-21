@@ -59,10 +59,10 @@ router.get('/', authenticate, async (req, res, next) => {
     if (search && String(search).trim()) {
       const q = String(search).trim();
       where.OR = [
-        { taskTitle: { contains: q } },
-        { detailedDescription: { contains: q } },
-        { workPerformed: { contains: q } },
-        { deliverableOutput: { contains: q } }
+        { taskTitle: { contains: q, mode: 'insensitive' } },
+        { detailedDescription: { contains: q, mode: 'insensitive' } },
+        { workPerformed: { contains: q, mode: 'insensitive' } },
+        { deliverableOutput: { contains: q, mode: 'insensitive' } }
       ];
     }
 
